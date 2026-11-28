@@ -240,17 +240,19 @@ ejemplo: `» SIGUSR2 recibida → modo verbose ON`.
 Medí cuánto tarda cada analizador en leer `/proc` (lo muestra la TUI como
 "lectura Xms"):
 
-| Analizador | ~370 procesos (1330 threads) | ~1370 procesos (2310 threads) |
-|---|---|---|
-| resumen | 61 ms | 178 ms |
-| memoria | 65 ms | 190 ms |
-| threads | 172 ms | 293 ms |
-| señales | 61 ms | 189 ms |
-| scheduling | 43 ms | 209 ms |
-| sistema | 16 ms | 75 ms |
+| Analizador | Intervalo | 385 procesos (1350 threads) | 2376 procesos (~2000 `sleep` extra) |
+|---|---|---|---|
+| resumen | 2 s | 36 ms | 239 ms |
+| memoria | 3 s | 218 ms | 574 ms |
+| fds | 5 s | 36 ms | 101 ms |
+| threads | 2 s | 142 ms | 390 ms |
+| señales | 10 s | 43 ms | 167 ms |
+| scheduling | 10 s | 28 ms | 174 ms |
+| sistema | 2 s | 12 ms | 72 ms |
 
-Crece de forma lineal con la cantidad de procesos y queda siempre **muy por
-debajo de su intervalo**.
+Crece más o menos lineal con la cantidad de procesos y queda siempre **muy por
+debajo de su intervalo**. El más caro es memoria, porque lee el `maps` completo
+de cada proceso: un navegador tiene miles de regiones.
 
 ### Decisiones sobre la TUI
 
@@ -373,19 +375,22 @@ debajo de su intervalo**.
   v2 adjunta la salida con prefijo (`monitor-1 | ...`) pero no el stdin, así
   que la TUI se dibuja pero no responde. Por eso el comando recomendado es
   `docker compose run`, o `up -d` + `docker attach` (sección 6).
-- **FDs y `maps` de procesos del host.** Con `pid: host` el monitor ve todos los
-  procesos de la máquina, pero el perfil AppArmor por defecto de Docker
+- **El contenedor corre sin el perfil AppArmor de Docker.** Con `pid: host` el
+  monitor ve todos los procesos de la máquina, pero el perfil por defecto
   (`docker-default`, presente en Ubuntu/Mint) **prohíbe leer `fd/` y `maps`
-  de procesos de fuera del contenedor**, aunque tenga `SYS_PTRACE`. Esos
-  procesos muestran "Sin permiso para leer…" en esas dos vistas. El resto de
-  los datos (`stat`, `status`) sí se ve. Se resuelve agregando
-  `security_opt: [apparmor:unconfined]` al compose, pero eso desactiva una
-  protección del contenedor, así que no lo dejé activado por defecto.
+  de procesos de fuera del contenedor**, aunque tenga `SYS_PTRACE`. Con ese
+  perfil, la mayoría de los procesos daban "Sin permiso" en las vistas FDs y
+  Memoria. Por eso el compose usa `security_opt: [apparmor:unconfined]`. El
+  costo es que el contenedor tiene menos aislamiento: es una herramienta de
+  inspección que corre como root y con `SYS_PTRACE`, así que no hay que
+  usarla en una máquina compartida. Si se quita esa línea el monitor sigue
+  funcionando, y para los procesos que no puede leer muestra "Sin permiso para
+  leer…" en vez de un 0 engañoso.
 - **La primera lectura de CPU% es 0.** Hace falta un delta. Lo mismo pasa tras
   relanzar un analizador, porque su historial de jiffies se pierde.
 - **Costo de leer el snapshot.** Cada `snapshot.get(clave)` copia esa clave
   entera por IPC. Con miles de procesos, el display copia cientos de KB 4
-  veces por segundo. Funciona (medido con 1370 procesos), pero no escala a
+  veces por segundo. Funciona (medido con 2376 procesos), pero no escala a
   decenas de miles.
 - **Todos los procesos del monitor se ven como `python src/main.py`.** No hay
   `setproctitle` en la stdlib. Se distinguen por PID: el log
@@ -420,8 +425,10 @@ El compose usa:
 
 - `pid: host`, para ver los procesos de la máquina y no solo los del
   contenedor;
-- `SYS_PTRACE`;
-- `/etc/passwd` del host, para los nombres de usuario;
+- `SYS_PTRACE` y `apparmor:unconfined`, para leer `fd/` y `maps` de procesos
+  de otros usuarios y de fuera del contenedor (ver limitaciones);
+- `/etc/passwd` del host, para los nombres de usuario, y `/etc/localtime`, para
+  que los logs y dumps tengan la hora local;
 - volúmenes para `config.json`, `dumps/` y `logs/`.
 
 ### Probar las señales (desde otra terminal)
@@ -615,10 +622,10 @@ cambiaría solo su copia y el display nunca vería nada. El `Manager.dict` vive
 en un único proceso servidor y los demás le hablan por proxies.
 
 **"Si abro 100 terminales, ¿el monitor escala?"**
-Sí, y lo medí: de ~370 a ~1370 procesos, la lectura del analizador más caro
-(threads) pasó de 172 ms a 293 ms. Crece lineal y queda muy por debajo de su
-intervalo de 2 s. Cien terminales son unos 200 procesos más. Lo que no escala
-indefinidamente es copiar el snapshot entero por IPC (ver limitaciones).
+Sí, y lo medí: de 385 a 2376 procesos, el analizador más caro (memoria) pasó
+de 218 ms a 574 ms, con un intervalo de 3 s. Cien terminales son unos 200
+procesos más, muy lejos de eso. Lo que no escala indefinidamente es copiar el
+snapshot entero por IPC (ver limitaciones).
 
 **"¿Cómo decodificás `SigBlk` para mostrar `SIGINT`?"**
 `int(hexa, 16)`, y para cada bit encendido *n* (0 a 63), la señal es *n+1*:

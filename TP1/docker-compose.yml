@@ -10,6 +10,11 @@ services:
     # Leer /proc/<pid>/fd y /proc/<pid>/maps de procesos de otros usuarios
     cap_add:
       - SYS_PTRACE
+    # El perfil AppArmor "docker-default" prohíbe leer fd/ y maps de procesos
+    # de FUERA del contenedor aunque haya SYS_PTRACE (en hosts con AppArmor,
+    # como Ubuntu/Mint). En hosts sin AppArmor esta opción no hace nada.
+    security_opt:
+      - apparmor:unconfined
     volumes:
       - ./config.json:/app/config.json      # editable desde el host para SIGHUP
       - ./dumps:/app/dumps                  # dump_<timestamp>.json (SIGUSR1)
