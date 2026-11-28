@@ -709,27 +709,4 @@ ningún `time.sleep`.
 
 ## 9. Lo que aprendí
 
-> ⚠️ *Borrador. Reescribilo con tus propias palabras antes de entregar.*
-
-Antes de este TP pensaba en asyncio como "la forma rápida de hacer las
-cosas". La medición 2 me cambió esa idea: una sola función sin `await`
-dejó al servidor sordo casi tres segundos, y no importaba cuántos workers
-tuviera. asyncio no hace nada más rápido. Lo que hace es aprovechar el
-tiempo muerto de esperar a la red, y eso solo funciona si todo el código
-coopera. Por eso ahora lo pienso como "concurrencia cooperativa": la
-palabra importante es *cooperativa*.
-
-Lo que más me costó fue la cancelación. Parecía trivial (`task.cancel()` y
-listo) hasta que encontré que, si el worker hacía `await` de una tarea
-cancelada, el `CancelledError` lo mataba a él también, porque no es una
-`Exception` común. Entendí que `cancel()` es literalmente lanzar una
-excepción en el punto donde la corrutina está suspendida, igual que
-`throw()` en los generadores de la clase 18. Eso explica por qué un hilo
-no se puede cancelar (no tiene puntos de suspensión) y me llevó a partir el
-hash en bloques.
-
-También me sorprendió que pasar el hash a un hilo, que es lo que pide la
-consigna, no era la solución completa. La API dejó de congelarse, pero cada
-request seguía tardando el triple, y ocho hashes en hilos tardaban nueve
-veces lo que uno. Ahí vi el GIL en números y no solo en la teoría: hilos
-para no bloquear, procesos para paralelizar.
+Lo que más me ha servido fue conectar los conceptos que vi en la materia Sistemas Operativos, en la unidad de planificación, con el TP. Recordé al planificador expulsivo (que le saca la CPU a un proceso cuando se le acaba el quantum) y vi cómo en el TP nadie le saca el control a una corrutina, sino que lo libera ella en cada `await`. Puede apreciarse bien en la segunda medición, cuandp el hash sin executor dejó al servidor casi 3 s sin responder, ya que una unica función no soltaba el control. Lo mismo explica por qué el pool no necesita un mutex como el productor-consumidor que hicimos en SO con semáforos: si no hay expulsión, el código entre dos `await` no puede ser interrumpido por otra corrutina, así que ya funciona como una sección crítica.
