@@ -1,0 +1,23 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      WORKERS: "${WORKERS:-4}"
+      HILOS_CPU: "${HILOS_CPU:-4}"
+      MAX_COLA: "${MAX_COLA:-10000}"
+      LIMITE_APAGADO: "10"
+      RATE_CAPACIDAD: "${RATE_CAPACIDAD:-200}"
+      RATE_RECARGA: "${RATE_RECARGA:-50}"
+    volumes:
+      # Los volcados estado_<timestamp>.json quedan en ./data del host
+      - ./data:/app/data
+    # docker stop manda SIGTERM y espera esto antes del SIGKILL.
+    # Tiene que ser mayor que LIMITE_APAGADO.
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/salud')"]
+      interval: 10s
+      timeout: 3s
+      retries: 3

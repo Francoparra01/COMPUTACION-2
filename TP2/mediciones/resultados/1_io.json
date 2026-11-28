@@ -1,0 +1,71 @@
+{
+  "filas": {
+    "secuencial": [
+      {
+        "total": 2.9156,
+        "suma_individuales": 2.915,
+        "mas_lenta": 1.1883,
+        "fallidas": 0
+      },
+      {
+        "total": 2.7425,
+        "suma_individuales": 2.742,
+        "mas_lenta": 0.9549,
+        "fallidas": 0
+      },
+      {
+        "total": 2.8212,
+        "suma_individuales": 2.82,
+        "mas_lenta": 1.2176,
+        "fallidas": 0
+      },
+      {
+        "total": 2.4213,
+        "suma_individuales": 2.421,
+        "mas_lenta": 0.9516,
+        "fallidas": 0
+      },
+      {
+        "total": 2.7183,
+        "suma_individuales": 2.718,
+        "mas_lenta": 0.9682,
+        "fallidas": 0
+      }
+    ],
+    "concurrente": [
+      {
+        "total": 0.9994,
+        "suma_individuales": 2.903,
+        "mas_lenta": 0.972,
+        "fallidas": 0
+      },
+      {
+        "total": 1.1372,
+        "suma_individuales": 3.054,
+        "mas_lenta": 1.1105,
+        "fallidas": 0
+      },
+      {
+        "total": 1.1024,
+        "suma_individuales": 2.809,
+        "mas_lenta": 1.0754,
+        "fallidas": 0
+      },
+      {
+        "total": 0.9595,
+        "suma_individuales": 2.654,
+        "mas_lenta": 0.9322,
+        "fallidas": 0
+      },
+      {
+        "total": 1.11,
+        "suma_individuales": 2.893,
+        "mas_lenta": 1.1004,
+        "fallidas": 0
+      }
+    ]
+  },
+  "mediana_secuencial": 2.7425,
+  "mediana_concurrente": 1.1024,
+  "speedup": 2.49
+}

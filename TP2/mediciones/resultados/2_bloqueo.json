@@ -1,0 +1,34 @@
+{
+  "iteraciones": 4514672,
+  "sin_carga": {
+    "muestras": 40,
+    "min_ms": 1.9,
+    "mediana_ms": 7.5,
+    "p95_ms": 8.2,
+    "max_ms": 8.8
+  },
+  "bloqueante": {
+    "muestras": 1,
+    "min_ms": 2796.6,
+    "mediana_ms": 2796.6,
+    "p95_ms": 2796.6,
+    "max_ms": 2796.6,
+    "hash_segundos": 2.8966
+  },
+  "hilo": {
+    "muestras": 27,
+    "min_ms": 8.1,
+    "mediana_ms": 24.2,
+    "p95_ms": 31.4,
+    "max_ms": 36.8,
+    "hash_segundos": 2.9981
+  },
+  "proceso": {
+    "muestras": 57,
+    "min_ms": 2.0,
+    "mediana_ms": 2.3,
+    "p95_ms": 3.5,
+    "max_ms": 5.1,
+    "hash_segundos": 3.1239
+  }
+}

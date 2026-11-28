@@ -1,0 +1,42 @@
+[
+  {
+    "modo": "hilo",
+    "tareas": 1,
+    "segundos": 1.31
+  },
+  {
+    "modo": "hilo",
+    "tareas": 2,
+    "segundos": 2.99
+  },
+  {
+    "modo": "hilo",
+    "tareas": 4,
+    "segundos": 6.2
+  },
+  {
+    "modo": "hilo",
+    "tareas": 8,
+    "segundos": 11.9
+  },
+  {
+    "modo": "proceso",
+    "tareas": 1,
+    "segundos": 1.37
+  },
+  {
+    "modo": "proceso",
+    "tareas": 2,
+    "segundos": 1.57
+  },
+  {
+    "modo": "proceso",
+    "tareas": 4,
+    "segundos": 2.11
+  },
+  {
+    "modo": "proceso",
+    "tareas": 8,
+    "segundos": 3.23
+  }
+]

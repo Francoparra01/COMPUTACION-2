@@ -1,0 +1,18 @@
+{
+  "post_enviados": 10000,
+  "post_segundos": 8.07,
+  "post_por_segundo": 1239,
+  "latencia_post": {
+    "muestras": 10000,
+    "min_ms": 14.3,
+    "mediana_ms": 74.1,
+    "p95_ms": 93.4,
+    "max_ms": 752.7
+  },
+  "codigos": {
+    "202": 10000
+  },
+  "hasta_vaciar_cola_segundos": 8.17,
+  "tareas_en_memoria": 10000,
+  "get_tareas_completo_ms": 434.7
+}

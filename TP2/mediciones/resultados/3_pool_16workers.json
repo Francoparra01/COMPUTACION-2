@@ -1,0 +1,40 @@
+{
+  "workers": 16,
+  "filas": [
+    {
+      "tareas": 1,
+      "segundos": 1.09,
+      "rondas_teoricas": 1
+    },
+    {
+      "tareas": 2,
+      "segundos": 1.11,
+      "rondas_teoricas": 1
+    },
+    {
+      "tareas": 4,
+      "segundos": 1.05,
+      "rondas_teoricas": 1
+    },
+    {
+      "tareas": 8,
+      "segundos": 1.08,
+      "rondas_teoricas": 1
+    },
+    {
+      "tareas": 16,
+      "segundos": 1.12,
+      "rondas_teoricas": 1
+    },
+    {
+      "tareas": 32,
+      "segundos": 2.12,
+      "rondas_teoricas": 2
+    },
+    {
+      "tareas": 64,
+      "segundos": 4.14,
+      "rondas_teoricas": 4
+    }
+  ]
+}
