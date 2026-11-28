@@ -1,5 +1,5 @@
 {
-    "intervalos_default": {
+    "intervalos": {
         "resumen": 2.0,
         "memoria": 3.0,
         "fds": 5.0,
@@ -7,5 +7,8 @@
         "senales": 10.0,
         "scheduling": 10.0,
         "sistema": 2.0
-    }
+    },
+    "filtro_comando": "",
+    "filtro_usuario": "",
+    "orden": "cpu"
 }

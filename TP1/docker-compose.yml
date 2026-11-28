@@ -1,9 +1,19 @@
 services:
   monitor:
     build: .
-    volumes:
-      - .:/app
+    container_name: tp1-monitor
+    # TUI interactiva
     tty: true
     stdin_open: true
-    environment:
-      - PYTHONUNBUFFERED=1
+    # Ver los procesos del HOST y no solo los del contenedor
+    pid: host
+    # Leer /proc/<pid>/fd y /proc/<pid>/maps de procesos de otros usuarios
+    cap_add:
+      - SYS_PTRACE
+    volumes:
+      - ./config.json:/app/config.json      # editable desde el host para SIGHUP
+      - ./dumps:/app/dumps                  # dump_<timestamp>.json (SIGUSR1)
+      - ./logs:/app/logs                    # monitor.log
+      - /etc/passwd:/host/etc/passwd:ro     # nombres de usuario del host
+      - /etc/localtime:/etc/localtime:ro    # misma hora que el host en logs y dumps
+    stop_grace_period: 10s

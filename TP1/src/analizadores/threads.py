@@ -1,44 +1,49 @@
-import os
+"""Vista 4 — Threads (LWPs): cada thread es una carpeta en /proc/<pid>/task/."""
+
 import time
 
-def extraer_datos_threads(pid):
-    """Extrae información de los threads (LWPs) de un proceso."""
-    datos = {"pid": pid, "total_threads": 0, "lista_tids": []}
-    task_dir = f"/proc/{pid}/task"
-    
-    try:
-        if os.path.exists(task_dir):
-            tids = os.listdir(task_dir)
-            datos["total_threads"] = len(tids)
-            
-            # Agarramos una muestra de los primeros 5 threads para la UI
-            for tid in tids[:5]:
-                try:
-                    with open(f"{task_dir}/{tid}/stat", "r") as f:
-                        stat_cols = f.read().split()
-                        if len(stat_cols) > 2:
-                            estado = stat_cols[2]
-                            datos["lista_tids"].append(f"TID:{tid} [{estado}]")
-                except (FileNotFoundError, ProcessLookupError, PermissionError):
-                    pass
-    except (FileNotFoundError, ProcessLookupError, PermissionError):
-        pass
-        
-    return datos
+from procfs import CLK_TCK, ERRORES_PROC, PROC, cpu_porcentaje, leer_comm, leer_stat, leer_status, listar_tids
 
-def analizador_threads_main(snapshot, intervalo_val):
-    print("[Analizador Threads] Iniciado.")
-    
-    while True:
-        pids_actuales = snapshot.get("pids_activos", [])
-        
-        if pids_actuales:
-            threads_actualizados = {}
-            for pid in pids_actuales:
-                datos = extraer_datos_threads(pid)
-                if datos["total_threads"] > 0:
-                    threads_actualizados[pid] = datos
-            
-            snapshot["threads"] = threads_actualizados
-            
-        time.sleep(intervalo_val.value)
+
+def analizar(pids, estado, verbose, proc=PROC):
+    previo = estado.get("jiffies", {})
+    nuevo = {}
+    resultado = {}
+    ahora = time.monotonic()
+
+    for pid in pids:
+        try:
+            tids = listar_tids(pid, proc)
+        except ERRORES_PROC:
+            continue
+        hilos = []
+        for tid in tids:
+            try:
+                st = leer_stat(pid, proc, tid=tid)
+                status = leer_status(pid, proc, tid=tid)
+                nombre = leer_comm(pid, proc, tid=tid)
+            except ERRORES_PROC:
+                continue  # el thread terminó mientras lo leíamos
+
+            clave = (tid, st["starttime"])
+            jiffies = st["utime"] + st["stime"]
+            cpu = 0.0
+            if clave in previo:
+                cpu = cpu_porcentaje(*previo[clave], jiffies, ahora, CLK_TCK)
+            nuevo[clave] = (jiffies, ahora)
+
+            hilos.append({
+                "tid": tid,
+                "nombre": nombre,
+                "estado": st["estado"],
+                "cpu": cpu,
+                "cpu_actual": st["cpu_actual"],  # en qué núcleo corrió último
+                "voluntarios": int(status.get("voluntary_ctxt_switches", 0)),
+                "involuntarios": int(status.get("nonvoluntary_ctxt_switches", 0)),
+                "principal": tid == pid,  # el thread principal tiene TID == PID
+            })
+        if hilos:
+            resultado[pid] = hilos
+
+    estado["jiffies"] = nuevo
+    return resultado

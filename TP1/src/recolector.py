@@ -1,17 +1,24 @@
-import os
+"""Recolector: lista los procesos de /proc y reparte el trabajo.
+
+Publica la lista de PIDs en la clave "procesos" del snapshot. Cada
+analizador la toma al empezar su ciclo: el recolector decide QUÉ procesos
+hay que analizar y cada analizador decide CUÁNDO, a su propio ritmo.
+"""
+
 import time
 
-def obtener_pids_activos():
-    pids = []
-    for nombre in os.listdir('/proc'):
-        if nombre.isdigit():
-            pids.append(int(nombre))
-    return pids
+from procfs import listar_pids
+from senales import preparar_hijo
 
-def recolector_main(snapshot):
-    print("[Recolector] Iniciado. Buscando procesos...")
-    while True:
-        pids = obtener_pids_activos()
-        # Guardamos la lista en la memoria compartida para todos los analizadores
-        snapshot["pids_activos"] = pids
-        time.sleep(2)
+
+def correr(snapshot, intervalo, latidos, indice, detener):
+    preparar_hijo()
+    while not detener.is_set():
+        inicio = time.monotonic()
+        pids = listar_pids()
+        try:
+            snapshot["procesos"] = {"datos": {"pids": pids, "total": len(pids)}, "ts": time.time()}
+        except (ConnectionError, EOFError, BrokenPipeError):
+            return
+        latidos[indice] = time.time()
+        detener.wait(max(0.0, intervalo - (time.monotonic() - inicio)))

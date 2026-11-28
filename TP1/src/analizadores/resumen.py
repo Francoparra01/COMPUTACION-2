@@ -1,91 +1,58 @@
-import os
+"""Vista 1 — Resumen: PID, PPID, usuario, estado, CPU%, RSS, threads, comando."""
+
 import time
 
-def extraer_datos_resumen(pid):
-    """Extrae la info básica del proceso leyendo los archivos virtuales."""
-    # Agregamos "jiffies" al diccionario base
-    datos = {"pid": pid, "estado": "?", "comando": "", "threads": 0, "jiffies": 0}
-    
-    try:
-        # Extraemos estado y jiffies (campos 14 y 15) de una sola leída
-        with open(f"/proc/{pid}/stat", "r") as f:
-            stat_cols = f.read().split()
-            if len(stat_cols) > 15:
-                datos["estado"] = stat_cols[2]
-                datos["jiffies"] = int(stat_cols[13]) + int(stat_cols[14])
-        
-        with open(f"/proc/{pid}/cmdline", "r") as f:
-            cmdline = f.read().replace('\x00', ' ').strip()
-            if cmdline:
-                datos["comando"] = cmdline
-            elif len(stat_cols) > 1:
-                datos["comando"] = stat_cols[1].strip("()")
+from procfs import (CLK_TCK, ERRORES_PROC, PROC, cargar_usuarios, cpu_porcentaje,
+                    kb, leer_cmdline, leer_stat, leer_status)
 
-        with open(f"/proc/{pid}/status", "r") as f:
-            for linea in f:
-                if linea.startswith("Threads:"):
-                    datos["threads"] = int(linea.split()[1])
-                    break
-                    
-    except (FileNotFoundError, ProcessLookupError, IndexError):
-        pass
-        
-    return datos
 
-def analizador_resumen_main(snapshot, intervalo_val):
-    print("[Analizador Resumen] Iniciado con cálculo de CPU%.")
-    
-    # Obtenemos los ticks por segundo del kernel para el cálculo
-    try:
-        clk_tck = os.sysconf('SC_CLK_TCK')
-    except ValueError:
-        clk_tck = 100.0
+def analizar(pids, estado, verbose, proc=PROC):
+    # El mapa uid -> nombre se recarga cada tanto por si se crean usuarios
+    if "usuarios" not in estado or estado.get("ciclos", 0) % 30 == 0:
+        estado["usuarios"] = cargar_usuarios()
+    estado["ciclos"] = estado.get("ciclos", 0) + 1
+    usuarios = estado["usuarios"]
 
-    # Historial para calcular el delta entre lecturas
-    historial_cpu = {}
-    
-    while True:
-        inicio_ciclo = time.time()
-        pids_actuales = snapshot.get("pids_activos", [])
-        
-        if pids_actuales:
-            resumen_actualizado = {}
-            pids_vistos = set()
-            
-            for pid in pids_actuales:
-                pids_vistos.add(pid)
-                datos = extraer_datos_resumen(pid)
-                
-                if datos["estado"] != "?":
-                    # --- LÓGICA DE CÁLCULO DE CPU% ---
-                    jiffies_actuales = datos["jiffies"]
-                    tiempo_actual = time.time()
-                    cpu_percent = 0.0
-                    
-                    if pid in historial_cpu:
-                        jiffies_ant, tiempo_ant = historial_cpu[pid]
-                        delta_jiffies = jiffies_actuales - jiffies_ant
-                        delta_tiempo = tiempo_actual - tiempo_ant
-                        
-                        if delta_tiempo > 0:
-                            cpu_percent = (delta_jiffies / clk_tck) / delta_tiempo * 100.0
-                    
-                    historial_cpu[pid] = (jiffies_actuales, tiempo_actual)
-                    
-                    # Preparamos los datos limpios para el display
-                    datos["cpu_percent"] = round(cpu_percent, 2)
-                    del datos["jiffies"] # Limpiamos los jiffies crudos
-                    
-                    resumen_actualizado[pid] = datos
-            
-            # Limpiamos el historial de los procesos que ya murieron
-            pids_muertos = set(historial_cpu.keys()) - pids_vistos
-            for pid_muerto in pids_muertos:
-                del historial_cpu[pid_muerto]
-            
-            snapshot["resumen"] = resumen_actualizado
-            
-        # Respetamos el intervalo pero restando el tiempo que tardamos en procesar
-        tiempo_procesamiento = time.time() - inicio_ciclo
-        sleep_time = max(0, intervalo_val.value - tiempo_procesamiento)
-        time.sleep(sleep_time)
+    previo = estado.get("jiffies", {})
+    nuevo = {}
+    resultado = {}
+    ahora = time.monotonic()
+
+    for pid in pids:
+        try:
+            st = leer_stat(pid, proc)
+            status = leer_status(pid, proc)
+            argv = leer_cmdline(pid, proc)
+        except ERRORES_PROC:
+            continue  # murió entre el listado y la lectura
+
+        # CPU% = delta de (utime + stime) entre dos lecturas. La clave incluye
+        # starttime: si un PID se reutiliza, no mezclo jiffies de otro proceso.
+        clave = (pid, st["starttime"])
+        jiffies = st["utime"] + st["stime"]
+        cpu = 0.0
+        if clave in previo:
+            j_antes, t_antes = previo[clave]
+            cpu = cpu_porcentaje(j_antes, t_antes, jiffies, ahora, CLK_TCK)
+        nuevo[clave] = (jiffies, ahora)
+
+        uid = int(status["Uid"].split()[0])  # real, efectivo, guardado, fs
+        gid = int(status["Gid"].split()[0])
+        resultado[pid] = {
+            "pid": pid,
+            "ppid": int(status.get("PPid", st["ppid"])),
+            "uid": uid,
+            "gid": gid,
+            "usuario": usuarios.get(uid, str(uid)),
+            "estado": st["estado"],
+            "cpu": cpu,
+            "rss_kb": kb(status.get("VmRSS")),
+            "threads": int(status.get("Threads", st["num_threads"])),
+            # Los hilos de kernel no tienen cmdline: se muestran como [comm]
+            "comando": " ".join(argv) if argv else f"[{st['comm']}]",
+            "comm": st["comm"],
+            "kernel": not argv,
+        }
+
+    estado["jiffies"] = nuevo  # descarta los procesos que ya murieron
+    return resultado
